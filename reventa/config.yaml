@@ -26,6 +26,12 @@ fuentes:
     nombre: manual
     ruta: hallazgos.csv
 
+# Alertas de ofertas: whatsapp y/o telegram. Teléfonos en el secreto WHATSAPP_DESTINOS (ver PLAN.md)
+canales_aviso: [whatsapp]
+whatsapp:
+  proveedor: callmebot   # o twilio
+
+# Telegram: solo para mandar fotos/texto al bot desde la tienda
 telegram:
   token: ""      # o variable TELEGRAM_TOKEN
   chat_id: ""    # o variable TELEGRAM_CHAT_ID
