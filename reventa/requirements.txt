@@ -2,3 +2,8 @@ requests
 feedparser
 pyyaml
 pytest
+fastapi
+uvicorn
+beautifulsoup4
+playwright
+httpx

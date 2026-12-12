@@ -10,9 +10,32 @@ canal:
   envio: 90                        # costo de envío que absorbes
   iva_pct: 0.0                     # pon 0.16 si facturas
 
-intervalo_minutos: 5
+intervalo_minutos: 20
+descuento_minimo: 0.30            # en páginas que no son de liquidación, exige este descuento
+max_comparaciones_por_ciclo: 25   # evita bloqueos de ML/Amazon
+estrategia_precio: p25            # p25 = precio realista/conservador; mediana = más optimista
 
-fuentes:
+canales:
+  mercadolibre: {comision_pct: 0.16, cargo_fijo: 30, cargo_fijo_hasta: 299, envio: 90, iva_comision: 0.16}
+  amazon:       {comision_pct: 0.12, cargo_fijo: 0, envio: 90, iva_comision: 0.16}
+
+# Páginas de liquidación por tienda. VERIFICA cada URL en tu navegador y corre: python -m app.diagnostico
+# liquidacion: true → todo lo de esa página cuenta como liquidación.
+tiendas:
+  - nombre: Walmart
+    paginas:
+      - {url: "https://www.walmart.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Bodega Aurrera
+    paginas:
+      - {url: "https://despensa.bodegaaurrera.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Sam's Club
+    paginas:
+      - {url: "https://www.sams.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Costco
+    paginas:
+      - {url: "https://www.costco.com.mx/search?text=liquidacion", liquidacion: true}
+
+fuentes:   # (modo ligero antiguo para GitHub Actions)
   # RSS de comunidades de ofertas (verifica/ajusta URLs)
   - tipo: rss
     nombre: promodescuentos
