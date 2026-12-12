@@ -1,0 +1,36 @@
+name: Reventa - buscar ofertas
+on:
+  schedule:
+    - cron: "7 * * * *"   # cada hora (puede retrasarse unos minutos)
+  workflow_dispatch:
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: reventa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: reventa/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Restaurar ofertas ya vistas
+        uses: actions/cache/restore@v4
+        with:
+          path: reventa/vistos.db
+          key: vistos-${{ github.run_id }}
+          restore-keys: vistos-
+      - run: python main.py --una-vez
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ML_TOKEN: ${{ secrets.ML_TOKEN }}
+      - name: Guardar ofertas vistas
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: reventa/vistos.db
+          key: vistos-${{ github.run_id }}
