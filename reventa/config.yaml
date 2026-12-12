@@ -1,0 +1,60 @@
+# Inversión y filtros
+presupuesto_por_articulo: 800      # MXN máximo por pieza al inicio
+utilidad_minima: 150               # MXN neta mínima
+roi_minimo: 0.30                   # 30% mínimo
+
+# Comisiones ESTIMADAS (ajusta con tu categoría real en ML/Amazon)
+canal:
+  comision_pct: 0.16               # ML ~13-17%, Amazon ~8-15%
+  cargo_fijo: 30                   # ML cobra fijo en artículos baratos
+  envio: 90                        # costo de envío que absorbes
+  iva_pct: 0.0                     # pon 0.16 si facturas
+
+intervalo_minutos: 20
+descuento_minimo: 0.30            # en páginas que no son de liquidación, exige este descuento
+max_comparaciones_por_ciclo: 25   # evita bloqueos de ML/Amazon
+estrategia_precio: p25            # p25 = precio realista/conservador; mediana = más optimista
+
+canales:
+  mercadolibre: {comision_pct: 0.16, cargo_fijo: 30, cargo_fijo_hasta: 299, envio: 90, iva_comision: 0.16}
+  amazon:       {comision_pct: 0.12, cargo_fijo: 0, envio: 90, iva_comision: 0.16}
+
+# Páginas de liquidación por tienda. VERIFICA cada URL en tu navegador y corre: python -m app.diagnostico
+# liquidacion: true → todo lo de esa página cuenta como liquidación.
+tiendas:
+  - nombre: Walmart
+    paginas:
+      - {url: "https://www.walmart.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Bodega Aurrera
+    paginas:
+      - {url: "https://despensa.bodegaaurrera.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Sam's Club
+    paginas:
+      - {url: "https://www.sams.com.mx/search?q=liquidacion", liquidacion: true}
+  - nombre: Costco
+    paginas:
+      - {url: "https://www.costco.com.mx/search?text=liquidacion", liquidacion: true}
+
+fuentes:   # (modo ligero antiguo para GitHub Actions)
+  # RSS de comunidades de ofertas (verifica/ajusta URLs)
+  - tipo: rss
+    nombre: promodescuentos
+    url: https://www.promodescuentos.com/rss
+    filtro_tiendas: [walmart, costco, sam, bodega aurrera, home depot, liverpool]
+  # Hallazgos manuales en tienda (Tijuana): llena este CSV desde tu celular
+  # Foto o texto que mandes a tu bot de Telegram (requiere ANTHROPIC_API_KEY)
+  - tipo: telegram
+    nombre: telegram
+  - tipo: csv
+    nombre: manual
+    ruta: hallazgos.csv
+
+# Alertas de ofertas: whatsapp y/o telegram. Teléfonos en el secreto WHATSAPP_DESTINOS (ver PLAN.md)
+canales_aviso: [whatsapp]
+whatsapp:
+  proveedor: callmebot   # o twilio
+
+# Telegram: solo para mandar fotos/texto al bot desde la tienda
+telegram:
+  token: ""      # o variable TELEGRAM_TOKEN
+  chat_id: ""    # o variable TELEGRAM_CHAT_ID

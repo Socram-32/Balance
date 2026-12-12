@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reventa Tijuana</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f5f6f8;color:#1c1f24}
+header{background:#14213d;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+main{padding:14px;max-width:1400px;margin:auto}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:8px;overflow:hidden;font-size:13.5px}
+th,td{padding:7px 8px;border-bottom:1px solid #e6e8ec;text-align:right;vertical-align:top}
+th{background:#e9ecf3;font-size:12px}td:nth-child(1),th:nth-child(1),td:nth-child(2),th:nth-child(2){text-align:left}
+.pos{color:#0a7d33;font-weight:700}.neg{color:#c0392b;font-weight:600}tr.ok{background:#e7f6ec}
+small{color:#667}a{color:#1d4ed8;text-decoration:none}label{font-size:13px}
+</style></head><body>
+<header><b>Reventa Tijuana · liquidaciones vs. Mercado Libre / Amazon</b><span id="est"></span></header>
+<main>
+<p><label><input type="checkbox" id="solo" onchange="cargar()"> Solo oportunidades (cumplen utilidad y ROI mínimos)</label>
+<small> · Venta = precio realista (percentil 25 de publicaciones iguales). Utilidad ya descuenta comisión + IVA, cargo fijo y envío.</small></p>
+<table><thead><tr><th>Producto</th><th>Tienda</th><th>Liquidación</th><th>Desc.</th>
+<th>Venta ML</th><th>Utilidad ML</th><th>Venta Amazon</th><th>Utilidad Amazon</th><th>Mejor</th><th>ROI</th></tr></thead>
+<tbody id="b"></tbody></table></main>
+<script>
+const $=n=>n==null?'—':'$'+Math.round(n).toLocaleString('es-MX');
+const u=n=>n==null?'—':`<span class="${n>=0?'pos':'neg'}">${$(n)}</span>`;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function cargar(){
+  const o=await (await fetch('/api/ofertas?solo_ok='+document.getElementById('solo').checked)).json();
+  document.getElementById('b').innerHTML=o.map(r=>`<tr class="${r.ok?'ok':''}">
+  <td>${r.url?`<a href="${esc(r.url)}" target=_blank>${esc(r.titulo)}</a>`:esc(r.titulo)}</td><td>${esc(r.tienda)}</td>
+  <td>${$(r.precio)}${r.precio_antes?`<br><small>antes ${$(r.precio_antes)}</small>`:''}</td>
+  <td>${r.descuento?Math.round(r.descuento*100)+'%':'—'}</td>
+  <td>${r.venta_ml?`<a href="${esc(r.ml_url)}" target=_blank>${$(r.venta_ml)}</a><br><small>${r.ml_n} pub.</small>`:'—'}</td><td>${u(r.util_ml)}</td>
+  <td>${r.venta_am?`<a href="${esc(r.am_url)}" target=_blank>${$(r.venta_am)}</a><br><small>${r.am_n} pub.</small>`:'—'}</td><td>${u(r.util_am)}</td>
+  <td>${r.mejor||'—'}</td><td>${r.roi!=null?Math.round(r.roi*100)+'%':'—'}</td></tr>`).join('')
+  || '<tr><td colspan=10 style="text-align:center;padding:30px">Aún no hay ofertas. El primer escaneo tarda unos minutos.</td></tr>';
+  const e=await (await fetch('/api/estado')).json();
+  document.getElementById('est').textContent=e.ultimo_ciclo?'Último escaneo: '+new Date(e.ultimo_ciclo*1000).toLocaleTimeString():'Escaneando…';
+}
+cargar();setInterval(cargar,30000);
+</script></body></html>
