@@ -1,7 +1,7 @@
 name: Reventa - buscar ofertas
 on:
   schedule:
-    - cron: "7 * * * *"   # cada hora (puede retrasarse unos minutos)
+    - cron: "*/5 * * * *"   # cada 5 min (puede retrasarse)
   workflow_dispatch:
 jobs:
   buscar:
@@ -27,6 +27,7 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ML_TOKEN: ${{ secrets.ML_TOKEN }}
       - name: Guardar ofertas vistas
         if: always()

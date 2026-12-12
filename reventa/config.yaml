@@ -10,7 +10,7 @@ canal:
   envio: 90                        # costo de envío que absorbes
   iva_pct: 0.0                     # pon 0.16 si facturas
 
-intervalo_minutos: 30
+intervalo_minutos: 5
 
 fuentes:
   # RSS de comunidades de ofertas (verifica/ajusta URLs)
@@ -19,6 +19,9 @@ fuentes:
     url: https://www.promodescuentos.com/rss
     filtro_tiendas: [walmart, costco, sam, bodega aurrera, home depot, liverpool]
   # Hallazgos manuales en tienda (Tijuana): llena este CSV desde tu celular
+  # Foto o texto que mandes a tu bot de Telegram (requiere ANTHROPIC_API_KEY)
+  - tipo: telegram
+    nombre: telegram
   - tipo: csv
     nombre: manual
     ruta: hallazgos.csv
