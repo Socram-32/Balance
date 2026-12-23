@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
 from .config import Config
+from .programador import Programador
 from .proveedores.base import ahora
 from .servicio import ErrorApp, Servicio
 
@@ -42,10 +43,9 @@ def crear_app(config: Config, transporte: httpx.BaseTransport | None = None, rel
     @asynccontextmanager
     async def ciclo(app: FastAPI):
         detener = threading.Event()
-        if config.minutos_actualizar > 0:
-            threading.Thread(
-                target=servicio.actualizar_periodicamente, args=(detener,), daemon=True
-            ).start()
+        if config.minutos_actualizar > 0 or config.cierre_auto:
+            programador = Programador(servicio, reloj)
+            threading.Thread(target=programador.correr, args=(detener,), daemon=True).start()
         yield
         detener.set()
 
@@ -120,6 +120,14 @@ def crear_app(config: Config, transporte: httpx.BaseTransport | None = None, rel
     @app.get("/api/arbitrajes")
     def arbitrajes():
         return servicio.arbitrajes()
+
+    @app.get("/api/rendimiento")
+    def rendimiento(metodo: str = "sharp"):
+        return servicio.rendimiento(metodo)
+
+    @app.post("/api/alertas/prueba")
+    def alerta_prueba():
+        return servicio.alertas.probar()
 
     @app.post("/api/actualizar")
     def actualizar():

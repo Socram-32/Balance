@@ -5,22 +5,24 @@ import logging
 import math
 import re
 import threading
-import unicodedata
 from datetime import timedelta
 
 import httpx
 
-from . import db
+from . import db, registro as picks, rendimiento
+from .alertas import Alertas
 from .config import Config
 from .core.modelos import (
-    Resultado, fuerzas, marcador_probable, poisson, poisson_ambos, poisson_handicap,
-    poisson_totales, ponderado,
+    marcador_probable, poisson, poisson_ambos, poisson_handicap, poisson_totales,
 )
 from .core.momios import prob_implicita, quitar_vig, vig
 from .core.valor import arbitraje, kelly, valor_esperado
+from .cruce import Escudos, Modelos, _plano, _solo_alfanumerico, claves_de, nombres_de
+from .errores import ErrorApp
 from .proveedores.api_football import ApiFootball
 from .proveedores.base import ErrorProveedor, a_iso, ahora
 from .proveedores.demo import NOMBRES_DEPORTES, Demo
+from .proveedores.demo_historial import historial_de_picks
 from .proveedores.the_odds_api import TheOddsApi
 
 registro = logging.getLogger("momios")
@@ -31,135 +33,10 @@ GRUPOS = {"soccer": "futbol", "americanfootball": "americano", "basketball": "ba
           "baseball": "beisbol", "tennis": "tenis"}
 MINUTOS_MARCADOR = 15
 HORAS_LESIONES = 48
+HORAS_ENTRE_RESULTADOS = 6
+HORAS_PARA_RESULTADO = 3
+DIAS_SCORES = 3
 NOMBRES = {"soccer_mexico_ligamx": "Liga MX", "basketball_nba": "NBA", **NOMBRES_DEPORTES}
-
-
-class ErrorApp(Exception):
-    def __init__(self, codigo: int, mensaje: str):
-        super().__init__(mensaje)
-        self.codigo = codigo
-        self.mensaje = mensaje
-
-
-def _plano(texto: str) -> str:
-    sin_acentos = unicodedata.normalize("NFKD", texto)
-    return "".join(c for c in sin_acentos if not unicodedata.combining(c)).casefold()
-
-
-def normalizar_equipo(nombre: str) -> str:
-    """Sin acentos, mayúsculas, puntuación ni las palabras FC, CF y Club."""
-    plano = _plano(nombre).replace(".", "")
-    return " ".join(p for p in re.findall(r"[^\W_]+", plano) if p not in ("fc", "cf", "club"))
-
-
-def _solo_alfanumerico(texto: str) -> str:
-    return "".join(c for c in _plano(texto) if c.isalnum())
-
-
-def _claves(mercado: str, empate: bool) -> tuple[str, ...]:
-    if mercado == "totales":
-        return ("mas", "menos")
-    if mercado == "ambos":
-        return ("si", "no")
-    if mercado == "h2h" and empate:
-        return ("local", "empate", "visita")
-    return ("local", "visita")
-
-
-def _con_signo(linea: float) -> str:
-    return f"{linea:+g}" if linea else "0"
-
-
-def _nombres(evento, mercado: str, linea: float | None) -> dict[str, str]:
-    if mercado == "totales":
-        return {"mas": f"Más de {linea:g}", "menos": f"Menos de {linea:g}"}
-    if mercado == "ambos":
-        return {"si": "Sí", "no": "No"}
-    if mercado == "handicap":
-        return {"local": f"{evento['local']} {_con_signo(linea)}",
-                "visita": f"{evento['visita']} {_con_signo(-linea)}"}
-    return {"local": evento["local"], "empate": "Empate", "visita": evento["visita"]}
-
-
-class Modelos:
-    """Cruce de equipos con resultados. Sin cruce exacto no hay modelo."""
-
-    def __init__(self, filas, alias: dict):
-        self._alias = {normalizar_equipo(k): normalizar_equipo(v) for k, v in alias.items()}
-        self._ligas: dict[str, list[Resultado]] = {}
-        self._formas: dict[tuple[str, str], set[str]] = {}
-        for f in filas:
-            local, visita = self.canon(f["local"]), self.canon(f["visita"])
-            self._formas.setdefault((f["liga"], local), set()).add(f["local"])
-            self._formas.setdefault((f["liga"], visita), set()).add(f["visita"])
-            self._ligas.setdefault(f["liga"], []).append(
-                Resultado(f["fecha"], local, visita, f["goles_local"], f["goles_visita"])
-            )
-
-    def canon(self, nombre: str) -> str:
-        normal = normalizar_equipo(nombre)
-        return self._alias.get(normal, normal)
-
-    def cruce(self, deporte: str, local: str, visita: str) -> tuple[str, str] | None:
-        """Nombres canónicos de ambos equipos, o None si no hay cruce exacto."""
-        a, b = self.canon(local), self.canon(visita)
-        formas = [self._formas.get((deporte, x), ()) for x in (a, b)]
-        # Dos equipos distintos con el mismo nombre normalizado serían adivinar.
-        if not a or not b or a == b or any(len(f) != 1 for f in formas):
-            return None
-        return a, b
-
-    def resultados(self, deporte: str) -> list[Resultado]:
-        return self._ligas.get(deporte, [])
-
-    def originales(self, deporte: str, canonico: str) -> set[str]:
-        return self._formas.get((deporte, canonico), set())
-
-    def calcular(self, deporte: str, local: str, visita: str):
-        """(lambdas | None, ponderado | None) usando solo resultados de esa liga."""
-        equipos = self.cruce(deporte, local, visita)
-        if equipos is None:
-            return None, None
-        a, b = equipos
-        resultados = self._ligas[deporte]
-        try:
-            lambdas = fuerzas(resultados, a, b)
-        except ValueError:
-            lambdas = None
-        try:
-            pesos = ponderado(resultados, a, b)
-        except ValueError:
-            pesos = None
-        return lambdas, pesos
-
-
-class Escudos:
-    """Escudo por equipo: primero ESCUDOS; si no, API-Football de esa liga."""
-
-    def __init__(self, filas, alias: dict, propios: dict):
-        self._canon = Modelos([], alias).canon
-        self._propios: dict[str, set[str]] = {}
-        for nombre, url in propios.items():
-            self._propios.setdefault(self._canon(nombre), set()).add(url)
-        self._equipos: dict[tuple[str, str], dict[str, str | None]] = {}
-        for f in filas:
-            clave = (f["liga"], self._canon(f["nombre"]))
-            self._equipos.setdefault(clave, {})[f["nombre"]] = f["escudo"]
-
-    def de_partido(self, deporte: str, local: str, visita: str) -> dict:
-        a, b = self._canon(local), self._canon(visita)
-        if a == b:
-            return {"local": None, "visita": None}
-        return {"local": self._de(deporte, a), "visita": self._de(deporte, b)}
-
-    def _de(self, deporte: str, equipo: str) -> str | None:
-        if not equipo:
-            return None
-        if equipo in self._propios:
-            urls = self._propios[equipo]
-        else:  # dos nombres distintos que coinciden serían adivinar
-            urls = self._equipos.get((deporte, equipo), {}).values()
-        return next(iter(urls)) if len(urls) == 1 else None
 
 
 class Servicio:
@@ -168,6 +45,9 @@ class Servicio:
         self.reloj = reloj
         self.ruta = config.ruta_db
         self.aviso_automatico: str | None = None
+        self.aviso_registro: str | None = None
+        self.aviso_resultados: str | None = None
+        self.alertas = Alertas(config, self.ruta, transporte, reloj)
         self._actualizando = threading.Lock()
         self._actualizando_vivo = threading.Lock()
         self.funciones = config.funciones
@@ -175,6 +55,7 @@ class Servicio:
         if config.demo:
             self.demo = Demo(reloj())
             self._sembrar_demo()
+            self._registrar(cerrar=True)
         else:
             self.momios = TheOddsApi(
                 config.odds_api_key, config.regiones, transporte,
@@ -199,6 +80,8 @@ class Servicio:
                 db.guardar_resultados(con, deporte, lista)
             self._guardar_lesiones_demo(con, a_iso(self.demo.momento))
             db.guardar_meta(con, "ultima_actualizacion", a_iso(self.demo.momento))
+            picks.sembrar(con, historial_de_picks(self.demo.momento), a_iso(self.demo.momento),
+                          self.config.alias_equipos)
 
     def _resultados_demo(self) -> dict[str, list]:
         porliga: dict[str, list] = {}
@@ -217,7 +100,9 @@ class Servicio:
         if not self._actualizando.acquire(blocking=False):
             raise ErrorApp(409, "Ya hay una actualización en curso.")
         try:
-            return self._actualizar()
+            salida = self._actualizar()
+            self._despues_de_actualizar()
+            return salida
         finally:
             self._actualizando.release()
 
@@ -253,6 +138,76 @@ class Servicio:
             db.guardar_meta(con, "avisos", json.dumps(avisos, ensure_ascii=False))
         self.aviso_automatico = None
         return {"eventos": eventos, "momios": momios, "cuota_restante": descarga.cuota_restante}
+
+    # --- Picks, marcadores finales y alertas (tras guardar los momios) ---
+
+    def _registrar(self, evento_id: int | None = None, cerrar: bool = False) -> list | None:
+        """Anota los picks nuevos y, en una actualización, su línea de cierre.
+
+        Un fallo aquí no invalida los momios ya guardados. Devuelve el análisis.
+        """
+        try:
+            analisis = self.analisis(evento_id=evento_id)
+            momento = a_iso(self.reloj())
+            with db.conexion(self.ruta, escritura=True) as con:
+                picks.registrar(con, analisis, momento, self.config.ev_minimo)
+                if cerrar:
+                    picks.cerrar(con, analisis, momento, self.config.casa_sharp)
+        except Exception as exc:
+            registro.error("No se registraron los picks: %s", type(exc).__name__)
+            self.aviso_registro = "No se pudieron registrar los picks en la última actualización."
+            return None
+        self.aviso_registro = None
+        return analisis
+
+    def _liquidar(self) -> None:
+        try:
+            with db.conexion(self.ruta, escritura=True) as con:
+                picks.liquidar_pendientes(con, a_iso(self.reloj()), self.config.alias_equipos)
+        except Exception as exc:
+            registro.error("No se liquidaron los picks: %s", type(exc).__name__)
+            self.aviso_registro = "No se pudieron liquidar los picks."
+
+    def _consultar_finales(self) -> None:
+        """RESULTADOS_AUTO: marcadores de The Odds API, como máximo cada 6 h."""
+        if self.config.demo or not self.config.resultados_auto:
+            return
+        momento = self.reloj()
+        with db.conexion(self.ruta, escritura=True) as con:
+            previa = db.leer_meta(con, "ultima_consulta_resultados")
+            if previa and previa > a_iso(momento - timedelta(hours=HORAS_ENTRE_RESULTADOS)):
+                return
+            # Lo anterior a DIAS_SCORES ya no lo devuelve /scores: no se gasta en ello.
+            deportes = picks.deportes_pendientes(
+                con, a_iso(momento - timedelta(days=DIAS_SCORES)),
+                a_iso(momento - timedelta(hours=HORAS_PARA_RESULTADO)),
+            )
+            deportes = tuple(d for d in deportes if d in self.deportes)
+            if not deportes:
+                return
+            db.guardar_meta(con, "ultima_consulta_resultados", a_iso(momento))
+        try:
+            marcadores, cuota = self.momios.marcadores(deportes, dias=DIAS_SCORES)
+        except ErrorProveedor as exc:
+            self.aviso_resultados = f"No se consultaron los marcadores finales: {exc}"
+            return
+        with db.conexion(self.ruta, escritura=True) as con:
+            db.guardar_finales(con, marcadores)
+            if cuota is not None:
+                db.guardar_meta(con, "cuota_restante", cuota)
+        self.aviso_resultados = None
+        self._liquidar()
+
+    def _despues_de_actualizar(self) -> None:
+        analisis = self._registrar(cerrar=True)
+        self._liquidar()
+        try:
+            self._consultar_finales()
+        except Exception as exc:
+            registro.error("Fallo al consultar marcadores finales: %s", type(exc).__name__)
+            self.aviso_resultados = "No se consultaron los marcadores finales."
+        if analisis is not None:
+            self.alertas.evaluar(analisis)
 
     def _resultados(self) -> tuple[dict, list[str]]:
         ligas = [x for x in self.config.ligas_football if x[0] in self.deportes]
@@ -348,9 +303,12 @@ class Servicio:
                 raise ErrorApp(502, str(exc)) from None
             with db.conexion(self.ruta, escritura=True) as con:
                 db.guardar_marcadores(con, marcadores, self.deportes, a_iso(momento), False)
+                db.guardar_finales(con, marcadores)
                 if cuota is not None:
                     db.guardar_meta(con, "cuota_restante", cuota)
-                return {"vivos": len(self._vivos(con, momento))}
+                vivos = len(self._vivos(con, momento))
+            self._liquidar()
+            return {"vivos": vivos}
         finally:
             self._actualizando_vivo.release()
 
@@ -435,7 +393,7 @@ class Servicio:
                 invalido("El evento ya inició.")
             if mercado == "ambos" and not evento["deporte"].startswith("soccer"):
                 invalido("«Ambos anotan» solo existe en fútbol.")
-            claves = _claves(mercado, self._tiene_empate(con, evento))
+            claves = claves_de(mercado, self._tiene_empate(con, evento))
             if not set(momios) <= set(claves):
                 invalido(f"Selecciones no válidas; usa: {', '.join(claves)}.")
 
@@ -462,6 +420,7 @@ class Servicio:
                 db.guardar_precio(
                     con, evento_id, clave, mercado, linea, seleccion, float(valor), momento, True
                 )
+        self._registrar(evento_id)
         return {"guardados": len(momios)}
 
     # --- Lectura ---
@@ -549,8 +508,8 @@ class Servicio:
         mercados = []
         orden = lambda g: (MERCADOS.index(g[0][0]), g[0][1] or 0)
         for (mercado, linea), casas in sorted(grupos.items(), key=orden):
-            claves = _claves(mercado, empate)
-            nombres = _nombres(evento, mercado, linea)
+            claves = claves_de(mercado, empate)
+            nombres = nombres_de(evento, mercado, linea)
 
             p = {metodo: {} for metodo in METODOS}
             sharp = casas.get(self.config.casa_sharp, {})
@@ -631,8 +590,8 @@ class Servicio:
                 "(SELECT evento_id FROM vistos WHERE seleccion='empate')"
             )}
         fijos = list(self.config.avisos)
-        if self.aviso_automatico:
-            fijos.append(self.aviso_automatico)
+        fijos += [x for x in (self.aviso_automatico, self.aviso_registro, self.aviso_resultados,
+                              self.alertas.aviso) if x]
         return {
             "demo": self.config.demo,
             "casa_sharp": self.config.casa_sharp,
@@ -653,6 +612,7 @@ class Servicio:
             ],
             "avisos": fijos + avisos,
             "funciones": self.funciones,
+            "alertas": self.alertas.estado(),
         }
 
     def eventos(self, deporte: str | None = None) -> dict:
@@ -798,7 +758,7 @@ class Servicio:
                 "h2h": {"partidos": len(directos), **cuenta, "ultimos": ultimos}}
 
     def historial(self, evento_id: int, mercado: str, seleccion: str, linea: str | None) -> dict:
-        if mercado not in MERCADOS or seleccion not in _claves(mercado, True):
+        if mercado not in MERCADOS or seleccion not in claves_de(mercado, True):
             raise ErrorApp(422, "Mercado o selección no válidos.")
         numero = None
         if mercado in ("totales", "handicap"):
@@ -882,13 +842,17 @@ class Servicio:
         ]
         return {"arbitrajes": sorted(lista, key=lambda a: -a["ganancia"])}
 
-    def actualizar_periodicamente(self, detener: threading.Event) -> None:
-        while not detener.wait(self.config.minutos_actualizar * 60):
-            try:
-                self.actualizar()
-            except ErrorApp as exc:
-                if exc.codigo != 409:
-                    self.aviso_automatico = f"Falló la actualización automática: {exc.mensaje}"
-            except Exception as exc:  # el hilo no debe morir
-                registro.error("Fallo en la actualización automática: %s", type(exc).__name__)
-                self.aviso_automatico = "Falló la actualización automática."
+    def rendimiento(self, metodo: str = "sharp") -> dict:
+        if metodo not in METODOS:
+            raise ErrorApp(422, "Método no válido: usa sharp, poisson o ponderado.")
+        with db.conexion(self.ruta) as con:
+            filas = picks.leer(con, metodo)
+            escudos = Escudos(
+                [] if self.config.demo else con.execute("SELECT * FROM equipos"),
+                self.config.alias_equipos, {} if self.config.demo else self.config.escudos,
+            )
+        return {
+            "metodo": metodo,
+            "demo": self.config.demo,
+            **rendimiento.calcular(filas, a_iso(self.reloj()), escudos),
+        }

@@ -35,10 +35,25 @@ CREATE TABLE IF NOT EXISTS lesiones(
     evento_id INTEGER PRIMARY KEY, datos TEXT NOT NULL, visto TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS equipos(
     liga TEXT NOT NULL, nombre TEXT NOT NULL, escudo TEXT, PRIMARY KEY(liga, nombre));
+-- Fases 2 y 3: solo tablas nuevas, así las bases existentes se abren sin cambios.
+CREATE TABLE IF NOT EXISTS picks(
+    id INTEGER PRIMARY KEY, metodo TEXT NOT NULL, evento_id INTEGER NOT NULL,
+    mercado TEXT NOT NULL, linea_clave TEXT NOT NULL, linea REAL, seleccion TEXT NOT NULL,
+    casa TEXT NOT NULL, decimal REAL NOT NULL, p REAL NOT NULL, ev REAL NOT NULL,
+    registrado TEXT NOT NULL, p_cierre REAL, t_cierre TEXT,
+    goles_local INTEGER, goles_visita INTEGER, fraccion REAL,
+    UNIQUE(evento_id, mercado, linea_clave, seleccion, casa, metodo));
+CREATE INDEX IF NOT EXISTS picks_metodo ON picks(metodo, registrado);
+CREATE TABLE IF NOT EXISTS finales(
+    evento_id INTEGER PRIMARY KEY, goles_local INTEGER NOT NULL, goles_visita INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS alertas(
+    evento_id INTEGER NOT NULL, mercado TEXT NOT NULL, linea_clave TEXT NOT NULL,
+    seleccion TEXT NOT NULL, casa TEXT NOT NULL, ev REAL NOT NULL, enviada TEXT NOT NULL,
+    PRIMARY KEY(evento_id, mercado, linea_clave, seleccion, casa));
 """
 TABLAS = (
     "eventos", "momios", "vistos", "casas", "resultados", "marcadores", "lesiones",
-    "equipos", "meta")
+    "equipos", "picks", "finales", "alertas", "meta")
 
 
 def _conectar(ruta: Path) -> sqlite3.Connection:
@@ -100,7 +115,7 @@ def guardar_meta(con, clave: str, valor) -> None:
     )
 
 
-def _linea_clave(linea: float | None) -> str:
+def clave_linea(linea: float | None) -> str:
     return "" if linea is None else repr(float(linea))
 
 
@@ -108,7 +123,7 @@ def guardar_precio(con, evento_id, casa, mercado, linea, seleccion, decimal, mom
                    visto=None):
     """Actualiza el precio vigente; añade historial solo si el precio cambió."""
     linea = None if linea is None else float(linea) + 0.0  # -0.0 y 0.0 son la misma línea
-    clave = (evento_id, casa, mercado, _linea_clave(linea), seleccion)
+    clave = (evento_id, casa, mercado, clave_linea(linea), seleccion)
     previo = con.execute(
         "SELECT decimal FROM vistos WHERE evento_id=? AND casa=? AND mercado=? "
         "AND linea_clave=? AND seleccion=?",
@@ -164,6 +179,15 @@ def guardar_marcadores(
             "DELETE FROM marcadores WHERE evento_id=?",
             [(f[0],) for f in previos if f[0] not in recibidos],
         )
+
+
+def guardar_finales(con, marcadores: list[MarcadorProveedor]) -> None:
+    """Solo marcadores terminados y completos de eventos conocidos; nunca uno parcial."""
+    con.executemany(
+        "INSERT OR REPLACE INTO finales SELECT id,?,? FROM eventos WHERE externo=?",
+        [(m.goles_local, m.goles_visita, m.externo) for m in marcadores
+         if m.finalizado and m.goles_local is not None and m.goles_visita is not None],
+    )
 
 
 def guardar_descarga(con, descarga: Descarga, deportes, momento: str, demo: bool) -> tuple[int, int]:

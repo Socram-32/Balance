@@ -43,12 +43,16 @@ class TheOddsApi:
                 self._ambos_anotan(cliente, descarga)
         return descarga
 
-    def marcadores(self, deportes: tuple[str, ...]) -> tuple[list[MarcadorProveedor], int | None]:
+    def marcadores(
+        self, deportes: tuple[str, ...], dias: int | None = None
+    ) -> tuple[list[MarcadorProveedor], int | None]:
+        """Con `dias` incluye los terminados de esos días (cuesta 2 créditos por deporte)."""
+        parametros = {} if dias is None else {"daysFrom": dias}
         lista, cuota = [], None
         momento = a_iso(self._reloj())
         with self._cliente() as cliente:
             for deporte in deportes:
-                datos, restante = self._pedir(cliente, f"{deporte}/scores", {}, deporte)
+                datos, restante = self._pedir(cliente, f"{deporte}/scores", parametros, deporte)
                 cuota = self._cuota(restante, cuota)
                 try:
                     if not isinstance(datos, list):

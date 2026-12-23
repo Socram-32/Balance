@@ -5,7 +5,7 @@ import {
   rotuloDia, hora, enVivo, grupoDeporte, GRUPOS,
 } from '../base.js';
 import {
-  encabezadoPantalla, segmentos, campo, tarjeta, escudo, insigniaEV, enlaceCasa, botonApostar, botonComparar,
+  encabezadoPantalla, segmentos, campo, tarjeta, escudo, insigniaEV, enlaceCasa, botonApostar, botonComparar, icono,
 } from '../componentes.js';
 
 // Mientras no se toquen, método y EV mínimo siguen a los de las alertas (Mi Perfil).
@@ -19,6 +19,7 @@ export async function pantalla({ raiz, alRedibujar }) {
   const zona = h('div');
   const nota = h('p', { class: 'v-nota', role: 'note' });
   const cuenta = h('p', { class: 'tenue', role: 'status' });
+  const historial = h('a', { class: 'rd-enlace' });
   let datos = null;
 
   const pildora = (id, etiqueta, alCambiar) => {
@@ -100,6 +101,9 @@ export async function pantalla({ raiz, alRedibujar }) {
       ? `Probabilidad estimada: la línea de ${nombreCasa(app.estado?.casa_sharp || 'referencia')} sin comisión. Es una estimación, no una garantía.`
       : 'Modelo orientativo: los modelos suelen exagerar el valor. Solo usa resultados pasados e ignora lesiones, alineaciones y noticias.';
     nota.classList.toggle('aviso', metodo() !== 'sharp');
+    historial.href = `#/rendimiento?metodo=${metodo()}`;
+    historial.replaceChildren(icono('estadisticas'), metodo() === 'sharp'
+      ? '¿Han sido buenas estas apuestas? Ver rendimiento' : `Ver cómo le ha ido al método ${METODOS[metodo()]}`);
     const q = new URLSearchParams({ metodo: metodo(), ev_min: String(evMin() / 100) });
     cargar(zona, () => api(`/api/valor?${q}`), (r) => { datos = r.apuestas; pintar(); });
   };
@@ -109,7 +113,7 @@ export async function pantalla({ raiz, alRedibujar }) {
     h('div', { class: 'controles' },
       segmentos('Método', Object.entries(METODOS), metodo(), (v) => { filtros.metodo = v; filtros.visibles = POR_PAGINA; pedir(); }),
       campo('v-bankroll', 'Tu bankroll (MXN)', banca)),
-    nota, cuenta, zona,
+    nota, h('p', null, historial), cuenta, zona,
     tarjeta({ class: 'tenue' }, 'El monto es ¼ del criterio de Kelly. El bankroll solo se guarda en este navegador. Los partidos en juego no aparecen aquí.'));
   alRedibujar(pintar);
   pedir();

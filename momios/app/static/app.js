@@ -8,6 +8,7 @@ import { pantalla as partidos } from './js/pantallas/partidos.js';
 import { pantalla as comparador } from './js/pantallas/comparador.js';
 import { pantalla as valor } from './js/pantallas/valor.js';
 import { pantalla as estadisticas } from './js/pantallas/estadisticas.js';
+import { pantalla as rendimiento } from './js/pantallas/rendimiento.js';
 import { pantalla as perfil } from './js/pantallas/perfil.js';
 import { pantalla as arbitraje } from './js/pantallas/arbitraje.js';
 import { pantalla as conversor } from './js/pantallas/conversor.js';
@@ -22,6 +23,7 @@ const PANTALLAS = {
   perfil: { fn: perfil, titulo: 'Mi Perfil', seccion: 'perfil' },
   arbitraje: { fn: arbitraje, titulo: 'Arbitraje', seccion: 'perfil' },
   conversor: { fn: conversor, titulo: 'Conversor', seccion: 'perfil' },
+  rendimiento: { fn: rendimiento, titulo: 'Rendimiento', seccion: 'valor' },
 };
 const PESTANAS = ['partidos', 'comparador', 'valor', 'estadisticas', 'perfil'];
 

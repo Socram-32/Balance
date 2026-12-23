@@ -1,9 +1,48 @@
 // Mi Perfil: preferencias guardadas en este navegador, herramientas y estado de los datos.
 import {
   h, app, leer, guardar, CLAVES, METODOS, numero, metodoAlertas, cambiarFormato, actualizarDatos, refrescarVivo,
-  fechaHora, nombreCasa,
+  fechaHora, nombreCasa, porcentaje, publicar,
 } from '../base.js';
 import { encabezadoPantalla, segmentos, campo, tarjeta, tituloSeccion, icono } from '../componentes.js';
+
+// Estado, prueba y pasos de Telegram. El token se escribe en .env, nunca en esta pantalla.
+function telegram(e) {
+  const a = e?.alertas;
+  if (!a) return tarjeta(null, h('p', { class: 'tenue' }, 'No se pudo leer el estado de Telegram.'));
+  const respuesta = h('p', { class: 'tg-respuesta', role: 'status' });
+  const boton = h('button', { type: 'button', class: 'boton', onclick: async () => {
+    if (boton.getAttribute('aria-disabled') === 'true') return;
+    boton.setAttribute('aria-disabled', 'true');
+    respuesta.className = 'tg-respuesta';
+    respuesta.textContent = 'Enviando…';
+    try {
+      await publicar('/api/alertas/prueba', {});
+      respuesta.textContent = 'Prueba enviada. Revisa tu Telegram.';
+    } catch (err) {
+      respuesta.className = 'tg-respuesta error-texto';
+      respuesta.textContent = {
+        404: 'Telegram no está configurado. Sigue los pasos y reinicia la app.',
+        429: 'Acabas de enviar una prueba. Espera 30 segundos e inténtalo otra vez.',
+        502: 'Telegram no confirmó el envío. Revisa el token, el chat y tu conexión.',
+      }[err.codigo] || err.message;
+    } finally { boton.removeAttribute('aria-disabled'); }
+  } }, 'Enviar prueba');
+  return tarjeta({ class: 'pf-campos tg-bloque' },
+    h('p', { class: `tg-estado ${a.telegram ? 'activo' : 'apagado'}` },
+      icono(a.telegram ? 'check' : 'alerta'), a.telegram ? 'Telegram activado' : 'Telegram apagado'),
+    h('p', { class: 'tenue' }, `Avisa apuestas con EV desde ${porcentaje(a.ev_min)}, solo con el método Línea sharp. Este umbral se cambia en .env (ALERTA_EV_MIN).`),
+    a.telegram ? h('p', { class: 'tenue' }, a.ultima ? `Último aviso: ${fechaHora(a.ultima)}` : 'Todavía no se ha enviado ningún aviso de apuestas.') : null,
+    e.demo ? h('p', { class: 'tenue' }, 'En demo no se envían avisos de apuestas; solo la prueba.') : null,
+    a.telegram ? boton : null,
+    respuesta,
+    h('details', null, h('summary', null, a.telegram ? 'Cómo se configura' : 'Cómo activarlo'),
+      h('ol', null,
+        h('li', null, 'En Telegram escribe a @BotFather, envía /newbot y copia el token que te da.'),
+        h('li', null, 'Envía un mensaje cualquiera a tu bot nuevo.'),
+        h('li', null, 'Abre ', h('code', null, 'https://api.telegram.org/bot<TOKEN>/getUpdates'), ' con tu token y copia el número de chat.id.'),
+        h('li', null, 'En el archivo ', h('code', null, '.env'), ' escribe ', h('code', null, 'TELEGRAM_TOKEN'), ' y ', h('code', null, 'TELEGRAM_CHAT_ID'), '.'),
+        h('li', null, 'Reinicia la app y pulsa «Enviar prueba». No compartas tu token.'))));
+}
 
 export async function pantalla({ raiz }) {
   const e = app.estado;
@@ -43,14 +82,17 @@ export async function pantalla({ raiz }) {
         tarjeta({ class: 'pf-campos' },
           segmentos('Formato de momios', [['americano', 'Americano'], ['decimal', 'Decimal']], app.formato, cambiarFormato),
           campo('pf-bankroll', 'Tu bankroll (MXN)', banca)),
-        tituloSeccion('Alertas'),
+        tituloSeccion('Alertas en la app'),
         tarjeta({ class: 'pf-campos' },
           campo('pf-umbral', 'Avisar desde un EV de (%)', umbral),
           segmentos('Método de las alertas', Object.entries(METODOS), metodoAlertas(), (v) => guardar(CLAVES.metodoAlertas, v)),
-          h('p', { class: 'tenue' }, 'Las alertas solo aparecen dentro de la app, en la campana. No se envían notificaciones ni correos. Los modelos Poisson y ponderado son orientativos y suelen exagerar el valor.'))),
+          h('p', { class: 'tenue' }, 'Estas alertas aparecen dentro de la app, en la campana. Para recibir avisos fuera de la app, usa Telegram. Los modelos Poisson y ponderado son orientativos y suelen exagerar el valor.')),
+        tituloSeccion('Avisos por Telegram'),
+        telegram(e)),
       h('div', null,
         tituloSeccion('Herramientas'),
         h('ul', { class: 'tarjeta pf-enlaces' },
+          enlace('#/rendimiento', 'estadisticas', 'Rendimiento', 'Cómo les ha ido a las apuestas marcadas'),
           enlace('#/arbitraje', 'balanza', 'Arbitraje', 'Reparto entre casas'),
           enlace('#/conversor', 'calculadora', 'Conversor de momios', 'Americano, decimal y probabilidad')),
         tituloSeccion('Datos'),

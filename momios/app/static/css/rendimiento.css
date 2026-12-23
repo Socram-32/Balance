@@ -1,0 +1,54 @@
+/* Rendimiento */
+.rd-demo { border: 1px solid var(--ambar); border-radius: var(--radio-celda); background: var(--tarjeta); padding: 8px 10px; }
+.rd-veredicto { display: flex; gap: 12px; border-width: 2px; }
+.rd-veredicto > .icono { width: 32px; height: 32px; }
+.rd-veredicto h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.rd-veredicto p { margin: 0; }
+.rd-veredicto > div { min-width: 0; overflow-wrap: anywhere; }
+.rd-favorable { border-color: var(--verde); } .rd-favorable > .icono { color: var(--verde); }
+.rd-desfavorable { border-color: var(--mal); } .rd-desfavorable > .icono { color: var(--mal); }
+.rd-insuficiente { border-color: var(--ambar); } .rd-insuficiente > .icono { color: var(--ambar); }
+.rd-neutral { border-color: var(--borde-control); } .rd-neutral > .icono { color: var(--tenue); }
+.rd-faltan p:last-child { margin: 0; }
+.rd-faltan { overflow-wrap: anywhere; }
+.rd-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.rd-cifra { margin: 0; }
+.rd-cifra dt { color: var(--tenue); font-size: .82rem; }
+.rd-cifra dd { margin: 0; overflow-wrap: anywhere; }
+.rd-cifra dd.rd-valor { font-size: 1.5rem; font-weight: 700; }
+.rd-poca { display: block; color: var(--ambar); }
+.rd-tramos { list-style: none; margin: 0 0 10px; padding: 0; }
+.rd-tramos li { margin-bottom: 14px; }
+.rd-tramos p { margin: 0 0 4px; }
+.rd-barra { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 2.8rem; align-items: center; gap: 8px; font-size: .82rem; margin-top: 2px; }
+.rd-barra strong { text-align: right; }
+.rd-rotulo { color: var(--tenue); }
+.rd-riel { display: block; height: 10px; border-left: 1px solid var(--borde-control); }
+.rd-relleno { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.rd-estimado { background: #4c93f5; }
+.rd-real { background: #c98500; }
+.rd-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; list-style: none; margin: 0 0 10px; padding: 0; }
+@media (min-width: 1100px) { .rd-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rd-apuesta { margin: 0; overflow-wrap: anywhere; }
+.rd-apuesta p { margin: 0 0 6px; }
+.rd-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 6px 10px; margin-bottom: 6px; }
+.rd-cabeza h3 { display: flex; flex: 1 1 11rem; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+.rd-cabeza h3 > span { display: flex; align-items: center; gap: 8px; }
+.rd-resultado { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--borde-control); border-radius: 6px; padding: 2px 8px; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+.rd-resultado.rd-bien { border-color: var(--verde); color: var(--verde); }
+.rd-resultado.rd-mal { border-color: var(--mal); color: var(--mal); }
+.rd-datos { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; }
+.rd-datos dt { color: var(--tenue); font-size: .76rem; }
+.rd-datos dd { margin: 0; font-weight: 700; }
+.rd-mas { display: flex; width: 100%; margin-bottom: 10px; }
+.rd-enlace { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+
+/* Telegram en Mi Perfil */
+.tg-estado { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.tg-estado.activo .icono { color: var(--verde); }
+.tg-estado.apagado .icono { color: var(--ambar); }
+.tg-bloque ol { margin: 0; padding-left: 20px; }
+.tg-bloque li { margin-bottom: 6px; }
+.tg-bloque code { overflow-wrap: anywhere; }
+.tg-bloque details { align-self: stretch; margin: 0; }
+.tg-respuesta:empty { display: none; }

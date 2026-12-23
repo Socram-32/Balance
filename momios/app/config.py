@@ -6,6 +6,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .proveedores.base import url_imagen
 
@@ -32,6 +33,12 @@ class Config:
     ambos: bool = False
     en_vivo: bool = False
     lesiones: bool = False
+    telegram_token: str = field(default="", repr=False)
+    telegram_chat_id: str = field(default="", repr=False)
+    alerta_ev_min: float = 0.03
+    zona_horaria: str = "America/Mexico_City"
+    cierre_auto: bool = False
+    resultados_auto: bool = False
     avisos: tuple[str, ...] = ()
 
     @property
@@ -122,6 +129,14 @@ def _archivo_json(valores: dict, clave: str, avisos: list) -> dict:
         return {}
 
 
+def zona(nombre: str) -> ZoneInfo | None:
+    """La zona horaria, o None si no existe (o faltan los datos de zonas)."""
+    try:
+        return ZoneInfo(nombre)
+    except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError es un KeyError
+        return None
+
+
 def cargar_config(entorno: dict | None = None, ruta_env: Path | None = None) -> Config:
     valores = leer_env(ruta_env or RAIZ / ".env")
     valores.update(os.environ if entorno is None else entorno)
@@ -166,13 +181,27 @@ def cargar_config(entorno: dict | None = None, ruta_env: Path | None = None) -> 
 
     interruptores = {
         nombre: _interruptor(valores, nombre.upper(), avisos)
-        for nombre in ("handicap", "ambos", "en_vivo", "lesiones")
+        for nombre in (
+            "handicap", "ambos", "en_vivo", "lesiones", "cierre_auto", "resultados_auto")
     }
     if interruptores["lesiones"] and not valores.get("API_FOOTBALL_KEY"):
         avisos.append("LESIONES=1 requiere API_FOOTBALL_KEY; no se consultan lesiones.")
 
+    zona_horaria = valores.get("ZONA_HORARIA") or "America/Mexico_City"
+    if zona(zona_horaria) is None:
+        avisos.append("ZONA_HORARIA no es válida o faltan los datos de zonas; "
+                      "las alertas muestran la hora en UTC.")
+    token = valores.get("TELEGRAM_TOKEN", "")
+    chat = valores.get("TELEGRAM_CHAT_ID", "")
+    if bool(token) != bool(chat):
+        avisos.append("Las alertas de Telegram requieren TELEGRAM_TOKEN y TELEGRAM_CHAT_ID.")
+
     return Config(
         **interruptores,
+        telegram_token=token,
+        telegram_chat_id=chat,
+        alerta_ev_min=_numero(valores, "ALERTA_EV_MIN", 0.03, float, 0.0),
+        zona_horaria=zona_horaria,
         odds_api_key=valores.get("ODDS_API_KEY", ""),
         api_football_key=valores.get("API_FOOTBALL_KEY", ""),
         deportes=deportes,
