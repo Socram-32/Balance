@@ -1,0 +1,23 @@
+name: Momios - pruebas
+on:
+  push:
+    paths: ["momios/**", ".github/workflows/momios.yml"]
+  pull_request:
+    paths: ["momios/**", ".github/workflows/momios.yml"]
+permissions:
+  contents: read
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: momios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: momios/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests -q
