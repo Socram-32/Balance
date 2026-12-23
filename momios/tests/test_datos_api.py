@@ -359,7 +359,7 @@ def test_captura_manual(mundo):
     {"mercado": "otro"}, {"linea": 2.5}, {"mercado": "totales", "momios": {"mas": 2}},
     {"momios": {}}, {"momios": {"mas": 2}}, {"momios": {"local": 1}},
     {"momios": {"local": 1001}}, {"momios": {"local": "2"}}, {"momios": {"local": True}},
-    {"evento_id": "1"},
+    {"evento_id": "1"}, {"mercado": "totales", "linea": 2.3, "momios": {"mas": 2}},
 ])
 def test_captura_invalida(mundo, cambios):
     respuesta = mundo.web.post("/api/momios", json=captura(**cambios))
@@ -414,10 +414,16 @@ def test_demo(tmp_path):
     estado = web.get("/api/estado").json()
     assert estado["demo"] and len(estado["casas"]) >= 6
     eventos = web.get("/api/eventos").json()["eventos"]
-    assert len(eventos) >= 8
-    assert sum(e["mejor_ev"] <= 0 for e in eventos) >= 3
-    assert len(web.get("/api/valor").json()["apuestas"]) >= 2
-    assert len(web.get("/api/arbitrajes").json()["arbitrajes"]) >= 1
+    proximos = [e for e in eventos if e["estado"] == "proximo"]
+    assert len(proximos) >= 24 and len(eventos) - len(proximos) == 3
+    assert len({e["inicio"][:10] for e in proximos}) >= 6
+    assert {d["grupo"] for d in estado["deportes"]} == {
+        "futbol", "baloncesto", "americano", "beisbol"}
+    assert sum(d["grupo"] == "futbol" for d in estado["deportes"]) == 2
+    assert sum(e["mejor_ev"] <= 0 for e in proximos) >= 15
+    assert 4 <= len(web.get("/api/valor").json()["apuestas"]) <= 7
+    assert 1 <= len(web.get("/api/arbitrajes").json()["arbitrajes"]) <= 2
+    assert all(c["url"] is None for c in estado["casas"])
     serie = web.get("/api/eventos/1/historial").json()["series"][0]["puntos"]
     assert len(serie) > 5 and serie[0]["t"] == a_iso(INICIO - timedelta(hours=48))
     reloj.t += timedelta(hours=5)
@@ -428,5 +434,6 @@ def test_demo(tmp_path):
     reloj.t += timedelta(days=30)
     nueva = TestClient(crear_app(Config(db_path=tmp_path / "x.db"), reloj=reloj),
                        base_url="http://localhost:8000")
-    assert len(nueva.get("/api/eventos").json()["eventos"]) == len(eventos)
-    assert nueva.get("/api/eventos").json()["eventos"][0]["inicio"] > a_iso(reloj.t)
+    regenerados = nueva.get("/api/eventos").json()["eventos"]
+    assert len(regenerados) == len(eventos)
+    assert all(e["inicio"] > a_iso(reloj.t) for e in regenerados if e["estado"] == "proximo")

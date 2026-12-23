@@ -1,0 +1,69 @@
+.portada .marca { margin-right: auto; }
+.portada h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.buscador { margin-bottom: 8px; }
+.campana { position: relative; }
+.campana-cuenta { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--verde); color: var(--verde-texto); font-size: .7rem; font-weight: 800; line-height: 18px; text-align: center; }
+.pantalla-partidos .titulo-seccion { margin: 14px 0 8px; min-height: 24px; }
+.pantalla-partidos .titulo-seccion h2 { font-size: 1.02rem; }
+.enlace-boton { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0; padding: 0 4px; background: none; border: 0; color: var(--verde); font-size: .85rem; }
+
+.carrusel { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -12px; padding: 4px 12px; scroll-padding: 0 12px; scrollbar-width: none; }
+.carrusel > a { position: relative; flex: none; scroll-snap-align: start; color: inherit; text-decoration: none; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); min-width: 0; }
+
+.vivo-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(86%, 330px); padding: 10px; }
+.carrusel > a.vivo-tarjeta { border-color: var(--rojo); }
+.vivo-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; }
+.vivo-equipo { display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 700; font-size: .88rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.vivo-marcador { font-size: 1.5rem; white-space: nowrap; }
+.vivo-pie { font-size: .74rem; color: var(--tenue); text-align: center; }
+
+.destacado { display: flex; flex-direction: column; gap: 5px; width: 164px; padding: 10px; }
+.destacado-liga, .destacado-hora { font-size: .72rem; color: var(--tenue); text-align: center; }
+.destacado-liga { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.destacado-escudos { display: flex; justify-content: center; align-items: center; gap: 12px; font-weight: 800; }
+.destacado-nombres { display: flex; flex-direction: column; text-align: center; font-weight: 700; font-size: .84rem; line-height: 1.25; min-width: 0; }
+.destacado-nombres > span:not(.oculto) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.destacado-momios { display: flex; flex-direction: column; gap: 2px; margin-top: auto; border-top: 1px solid var(--linea); padding-top: 6px; font-size: .8rem; }
+.destacado-momios > span { display: flex; justify-content: space-between; gap: 6px; }
+.destacado-casa { color: var(--tenue); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.destacado-ev { min-height: 21px; text-align: center; }
+
+.dia h3 { margin: 12px 0 6px; font-size: .86rem; color: var(--tenue); }
+.dia h3::first-letter { text-transform: uppercase; }
+.liga { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); margin-bottom: 8px; overflow: hidden; }
+.liga-titulo { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; background: var(--tarjeta-alta); border: 0; font-weight: 600; font-size: .86rem; text-align: left; }
+.liga-titulo:focus-visible, .fila:focus-visible { outline-offset: -3px; }
+.liga-titulo > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.liga-cuenta { margin-left: auto; color: var(--tenue); font-weight: 400; }
+.liga-titulo[aria-expanded="false"] .icono { transform: rotate(-90deg); }
+.fila { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 172px; grid-template-areas: "meta meta" "equipos momios"; gap: 3px 8px; padding: 6px 8px 8px 10px; color: inherit; text-decoration: none; border-top: 1px solid var(--linea); }
+.fila:hover { background: var(--tarjeta-alta); }
+.fila-meta { grid-area: meta; display: flex; align-items: center; gap: 8px; font-size: .74rem; color: var(--tenue); min-width: 0; }
+.fila-meta .insignia-ev { font-size: .68rem; padding: 0 5px; }
+.fila-hora.pronto { color: var(--ambar); font-weight: 700; }
+.fila-mas { margin-left: auto; white-space: nowrap; }
+.fila-equipos { grid-area: equipos; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.fila-equipo { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .85rem; line-height: 1.15; min-width: 0; }
+.fila-equipo > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.fila-momios { grid-area: momios; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.celda { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; min-width: 0; padding: 2px; background: var(--tarjeta-alta); border: 1px solid var(--linea); border-radius: var(--radio-celda); line-height: 1.15; }
+.celda-rotulo { font-size: .62rem; color: var(--tenue); }
+.celda strong { font-size: .95rem; }
+.celda-casa { max-width: 100%; font-size: .62rem; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.celda.sin strong { color: var(--tenue); }
+.ver-mas { width: 100%; }
+@media (min-width: 600px) {
+  .fila { grid-template-columns: 110px minmax(0, 1fr) 300px; grid-template-areas: "meta equipos momios"; gap: 12px; }
+  .fila-meta { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  .fila-mas { margin-left: 0; }
+  .celda strong { font-size: 1.05rem; }
+  .celda-casa { font-size: .68rem; }
+}
+@media (min-width: 900px) {
+  .portada .marca { display: none; }
+  .portada h1 { position: static; width: auto; height: auto; clip-path: none; margin-right: auto; }
+  .carrusel { margin: 0; padding: 4px 0; scroll-padding: 0; }
+  .vivo-tarjeta { width: 300px; }
+  .carrusel.destacados { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); overflow: visible; }
+  .destacados > a.destacado { width: auto; }
+}

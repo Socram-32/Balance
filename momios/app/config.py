@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .proveedores.base import url_imagen
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -23,13 +25,30 @@ class Config:
     ligas_football: tuple[tuple[str, int, int], ...] = (("soccer_mexico_ligamx", 262, 2026),)
     alias_equipos: dict = field(default_factory=dict)
     afiliados: dict = field(default_factory=dict)
+    escudos: dict = field(default_factory=dict)  # nombre de equipo -> url https
     db_path: Path | None = None
     puerto: int = 8000
+    handicap: bool = False
+    ambos: bool = False
+    en_vivo: bool = False
+    lesiones: bool = False
     avisos: tuple[str, ...] = ()
 
     @property
     def demo(self) -> bool:
         return not self.odds_api_key
+
+    @property
+    def funciones(self) -> dict[str, bool]:
+        """Extras disponibles. En demo, todos."""
+        if self.demo:
+            return {"vivo": True, "lesiones": True, "ambos": True, "handicap": True}
+        return {
+            "vivo": self.en_vivo,
+            "lesiones": self.lesiones and bool(self.api_football_key),
+            "ambos": self.ambos,
+            "handicap": self.handicap,
+        }
 
     @property
     def ruta_db(self) -> Path:
@@ -70,6 +89,15 @@ def _numero(valores, clave, defecto, tipo, minimo):
     return numero
 
 
+def _interruptor(valores, clave, avisos: list) -> bool:
+    texto = valores.get(clave, "").lower()
+    if texto in ("1", "true", "si", "sí"):
+        return True
+    if texto not in ("", "0", "false", "no"):
+        avisos.append(f"{clave} debe ser 0 o 1; queda apagado.")
+    return False
+
+
 def _objeto_json(texto: str, nombre: str, avisos: list) -> dict:
     try:
         dato = json.loads(texto)
@@ -78,6 +106,19 @@ def _objeto_json(texto: str, nombre: str, avisos: list) -> dict:
         return dato
     except ValueError:
         avisos.append(f"{nombre} no es un objeto JSON válido; se ignora.")
+        return {}
+
+
+def _archivo_json(valores: dict, clave: str, avisos: list) -> dict:
+    """Objeto JSON del archivo cuya ruta está en `clave`."""
+    if not valores.get(clave):
+        return {}
+    ruta = Path(valores[clave])
+    ruta = ruta if ruta.is_absolute() else RAIZ / ruta
+    try:
+        return _objeto_json(ruta.read_text(encoding="utf-8-sig"), clave, avisos)
+    except (OSError, UnicodeError):
+        avisos.append(f"No se pudo leer el archivo de {clave}.")
         return {}
 
 
@@ -101,16 +142,15 @@ def cargar_config(entorno: dict | None = None, ruta_env: Path | None = None) -> 
         except ValueError:
             avisos.append("LIGAS_FOOTBALL tiene una entrada inválida (formato deporte:liga:temporada).")
 
-    alias = {}
-    ruta_alias = valores.get("ALIAS_EQUIPOS", "")
-    if ruta_alias:
-        ruta = Path(ruta_alias)
-        ruta = ruta if ruta.is_absolute() else RAIZ / ruta
-        try:
-            alias = _objeto_json(ruta.read_text(encoding="utf-8-sig"), "ALIAS_EQUIPOS", avisos)
-        except (OSError, UnicodeError):
-            avisos.append("No se pudo leer el archivo de ALIAS_EQUIPOS.")
+    alias = _archivo_json(valores, "ALIAS_EQUIPOS", avisos)
     alias = {k: v for k, v in alias.items() if isinstance(v, str)}
+
+    escudos = {}
+    for equipo, url in _archivo_json(valores, "ESCUDOS", avisos).items():
+        if url_imagen(url):
+            escudos[equipo] = url
+        else:
+            avisos.append(f"El escudo de {equipo} no es una URL https válida; se ignora.")
 
     afiliados = {}
     if valores.get("AFILIADOS"):
@@ -124,7 +164,15 @@ def cargar_config(entorno: dict | None = None, ruta_env: Path | None = None) -> 
     if puerto > 65535:
         raise ValueError("PUERTO fuera de rango")
 
+    interruptores = {
+        nombre: _interruptor(valores, nombre.upper(), avisos)
+        for nombre in ("handicap", "ambos", "en_vivo", "lesiones")
+    }
+    if interruptores["lesiones"] and not valores.get("API_FOOTBALL_KEY"):
+        avisos.append("LESIONES=1 requiere API_FOOTBALL_KEY; no se consultan lesiones.")
+
     return Config(
+        **interruptores,
         odds_api_key=valores.get("ODDS_API_KEY", ""),
         api_football_key=valores.get("API_FOOTBALL_KEY", ""),
         deportes=deportes,
@@ -135,6 +183,7 @@ def cargar_config(entorno: dict | None = None, ruta_env: Path | None = None) -> 
         minutos_actualizar=_numero(valores, "MINUTOS_ACTUALIZAR", 0, int, 0),
         ligas_football=tuple(ligas),
         alias_equipos=alias,
+        escudos=escudos,
         afiliados=afiliados,
         db_path=Path(valores["DB_PATH"]) if valores.get("DB_PATH") else None,
         puerto=puerto,

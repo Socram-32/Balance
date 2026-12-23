@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from .proveedores.base import Descarga, ResultadoProveedor
+from .proveedores.base import Descarga, MarcadorProveedor, ResultadoProveedor
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS meta(clave TEXT PRIMARY KEY, valor TEXT);
@@ -27,8 +27,18 @@ CREATE TABLE IF NOT EXISTS resultados(
     liga TEXT NOT NULL, fecha TEXT NOT NULL, local TEXT NOT NULL, visita TEXT NOT NULL,
     goles_local INTEGER NOT NULL, goles_visita INTEGER NOT NULL,
     UNIQUE(liga, fecha, local, visita));
+CREATE INDEX IF NOT EXISTS eventos_inicio ON eventos(inicio);
+CREATE TABLE IF NOT EXISTS marcadores(
+    evento_id INTEGER PRIMARY KEY, goles_local INTEGER NOT NULL, goles_visita INTEGER NOT NULL,
+    minuto INTEGER, visto TEXT NOT NULL, finalizado INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS lesiones(
+    evento_id INTEGER PRIMARY KEY, datos TEXT NOT NULL, visto TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS equipos(
+    liga TEXT NOT NULL, nombre TEXT NOT NULL, escudo TEXT, PRIMARY KEY(liga, nombre));
 """
-TABLAS = ("eventos", "momios", "vistos", "casas", "resultados", "meta")
+TABLAS = (
+    "eventos", "momios", "vistos", "casas", "resultados", "marcadores", "lesiones",
+    "equipos", "meta")
 
 
 def _conectar(ruta: Path) -> sqlite3.Connection:
@@ -97,6 +107,7 @@ def _linea_clave(linea: float | None) -> str:
 def guardar_precio(con, evento_id, casa, mercado, linea, seleccion, decimal, momento, manual,
                    visto=None):
     """Actualiza el precio vigente; añade historial solo si el precio cambió."""
+    linea = None if linea is None else float(linea) + 0.0  # -0.0 y 0.0 son la misma línea
     clave = (evento_id, casa, mercado, _linea_clave(linea), seleccion)
     previo = con.execute(
         "SELECT decimal FROM vistos WHERE evento_id=? AND casa=? AND mercado=? "
@@ -115,6 +126,46 @@ def guardar_precio(con, evento_id, casa, mercado, linea, seleccion, decimal, mom
     )
 
 
+def guardar_evento(con, e, demo: bool) -> None:
+    """Inserta o actualiza un evento (de momios o de marcadores) por su id externo."""
+    con.execute(
+        "INSERT INTO eventos(externo,deporte,liga,inicio,local,visita,demo) "
+        "VALUES(?,?,?,?,?,?,?) ON CONFLICT(externo) DO UPDATE SET deporte=excluded.deporte, "
+        "liga=excluded.liga, inicio=excluded.inicio, local=excluded.local, visita=excluded.visita",
+        (e.externo, e.deporte, e.liga, e.inicio, e.local, e.visita, int(demo)),
+    )
+
+
+def guardar_marcadores(
+    con, marcadores: list[MarcadorProveedor], deportes, momento: str, demo: bool
+) -> None:
+    """Aplica una consulta de marcadores de los deportes indicados."""
+    recibidos = set()
+    for m in marcadores:
+        if m.inicio > momento:
+            continue
+        guardar_evento(con, m, demo)
+        evento_id = con.execute("SELECT id FROM eventos WHERE externo=?", (m.externo,)).fetchone()[0]
+        recibidos.add(evento_id)
+        if m.goles_local is not None:
+            con.execute(
+                "INSERT OR REPLACE INTO marcadores VALUES(?,?,?,?,?,?)",
+                (evento_id, m.goles_local, m.goles_visita, m.minuto, m.visto, int(m.finalizado)),
+            )
+        elif m.finalizado:
+            con.execute("UPDATE marcadores SET finalizado=1 WHERE evento_id=?", (evento_id,))
+    # Un partido que el proveedor ya no lista dejó de estar en vivo.
+    for deporte in deportes:
+        previos = con.execute(
+            "SELECT m.evento_id FROM marcadores m JOIN eventos e ON e.id=m.evento_id "
+            "WHERE e.deporte=? AND m.finalizado=0", (deporte,),
+        ).fetchall()
+        con.executemany(
+            "DELETE FROM marcadores WHERE evento_id=?",
+            [(f[0],) for f in previos if f[0] not in recibidos],
+        )
+
+
 def guardar_descarga(con, descarga: Descarga, deportes, momento: str, demo: bool) -> tuple[int, int]:
     """Aplica una consulta completa. Devuelve (eventos, momios) recibidos y guardados."""
     # Lo que no venga en esta consulta deja de estar vigente. Lo manual no se toca.
@@ -128,12 +179,7 @@ def guardar_descarga(con, descarga: Descarga, deportes, momento: str, demo: bool
         con.execute("INSERT OR REPLACE INTO casas VALUES(?,?,0)", (clave, nombre))
     momios = 0
     for e in descarga.eventos:
-        con.execute(
-            "INSERT INTO eventos(externo,deporte,liga,inicio,local,visita,demo) "
-            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(externo) DO UPDATE SET deporte=excluded.deporte, "
-            "liga=excluded.liga, inicio=excluded.inicio, local=excluded.local, visita=excluded.visita",
-            (e.externo, e.deporte, e.liga, e.inicio, e.local, e.visita, int(demo)),
-        )
+        guardar_evento(con, e, demo)
         if e.inicio <= momento:  # los precios en vivo no entran al historial previo
             continue
         evento_id = con.execute("SELECT id FROM eventos WHERE externo=?", (e.externo,)).fetchone()[0]
@@ -146,10 +192,24 @@ def guardar_descarga(con, descarga: Descarga, deportes, momento: str, demo: bool
     return len(descarga.eventos), momios
 
 
+def guardar_equipos(con, liga: str, equipos: list[tuple[str, str | None]]) -> None:
+    """Nombres vistos en API-Football; un escudo ausente no borra el que ya había."""
+    con.executemany(
+        "INSERT INTO equipos VALUES(?,?,?) ON CONFLICT(liga, nombre) "
+        "DO UPDATE SET escudo=COALESCE(excluded.escudo, escudo)",
+        [(liga, nombre, escudo) for nombre, escudo in equipos],
+    )
+
+
 def guardar_resultados(con, deporte: str, resultados: list[ResultadoProveedor]) -> None:
     """Sustituye los resultados del deporte por los recién descargados."""
     con.execute("DELETE FROM resultados WHERE liga=?", (deporte,))
     con.executemany(
         "INSERT OR REPLACE INTO resultados VALUES(?,?,?,?,?,?)",
         [(r.liga, r.fecha, r.local, r.visita, r.goles_local, r.goles_visita) for r in resultados],
+    )
+    guardar_equipos(
+        con, deporte,
+        [(r.local, r.escudo_local) for r in resultados]
+        + [(r.visita, r.escudo_visita) for r in resultados],
     )

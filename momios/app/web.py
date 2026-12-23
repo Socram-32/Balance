@@ -104,6 +104,10 @@ def crear_app(config: Config, transporte: httpx.BaseTransport | None = None, rel
     def evento(evento_id: int):
         return servicio.evento(evento_id)
 
+    @app.get("/api/eventos/{evento_id}/estadisticas")
+    def estadisticas(evento_id: int):
+        return servicio.estadisticas(evento_id)
+
     @app.get("/api/eventos/{evento_id}/historial")
     def historial(evento_id: int, mercado: str = "h2h", seleccion: str = "local",
                   linea: str | None = None):
@@ -120,6 +124,10 @@ def crear_app(config: Config, transporte: httpx.BaseTransport | None = None, rel
     @app.post("/api/actualizar")
     def actualizar():
         return servicio.actualizar()
+
+    @app.post("/api/vivo")
+    def vivo():
+        return servicio.actualizar_vivo()
 
     @app.post("/api/momios")
     async def momios(request: Request):

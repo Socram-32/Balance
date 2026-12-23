@@ -1,0 +1,29 @@
+/* Value Bets y Arbitraje */
+.v-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.v-pildora { border-radius: 999px; font-size: .88rem; padding: 8px 12px; flex: 1 1 auto; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+@media (min-width: 600px) { .v-pildora { flex: 0 1 auto; } }
+.v-nota { font-size: .86rem; color: var(--tenue); }
+.v-nota.aviso { border: 1px solid var(--ambar); border-radius: var(--radio-celda); background: var(--tarjeta); color: var(--texto); padding: 8px 10px; }
+.v-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+@media (min-width: 1100px) { .v-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v-ficha { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.v-ficha p { margin: 0; }
+.v-cabeza { display: flex; align-items: center; gap: 8px; }
+.v-cabeza h2 { flex: 1; min-width: 0; margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.v-escudos { display: flex; flex: none; }
+.v-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
+.v-datos > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.v-derecha { text-align: right; align-items: flex-end; }
+.v-acciones { display: flex; gap: 10px; margin-top: auto; }
+.v-acciones .boton { flex: 1; }
+.v-mas { display: flex; width: 100%; margin-bottom: 10px; }
+
+.arb-cabeza { display: flex; align-items: center; gap: 8px; }
+.arb-escudos { display: flex; flex: none; gap: 2px; }
+.arb-lista h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.arb-ganancia { font-size: 1.25rem; font-weight: 800; color: var(--verde); }
+.arb-piernas { list-style: none; margin: 0; padding: 0; }
+.arb-piernas li { border-top: 1px solid var(--linea); padding: 10px 0; }
+.arb-fila { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.arb-fila > span { min-width: 0; overflow-wrap: anywhere; }
+.arb-piernas .boton { margin-top: 8px; }

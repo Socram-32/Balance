@@ -3,7 +3,10 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from app.core.modelos import Resultado, fuerzas, poisson, poisson_totales, ponderado
+from app.core.modelos import (
+    Resultado, fuerzas, marcador_probable, poisson, poisson_ambos, poisson_handicap,
+    poisson_totales, ponderado,
+)
 
 
 def partidos(n, local, visita, gl, gv, mes=1):
@@ -126,3 +129,39 @@ def test_ponderado_sin_datos():
     assert ponderado([], "A", "B") is None
     assert ponderado(partidos(4, "A", "B", 1, 0), "A", "B") is None
     assert ponderado(LIGA, "A", "Z") is None
+
+
+def test_marcador_probable():
+    m = marcador_probable(1.6, 0.4)
+    assert (m["local"], m["visita"]) == (1, 0)
+    esperado = 1.6 * math.exp(-1.6) * math.exp(-0.4)
+    assert m["p"] == pytest.approx(esperado)
+
+
+def test_ambos_anotan():
+    p = poisson_ambos(1.5, 1.0)
+    assert p["si"] == pytest.approx((1 - math.exp(-1.5)) * (1 - math.exp(-1.0)))
+    assert p["si"] + p["no"] == pytest.approx(1)
+    assert poisson_ambos(0, 2)["si"] == 0
+
+
+def test_handicap_coincide_con_1x2():
+    base = poisson(1.7, 1.1)
+    menos = poisson_handicap(1.7, 1.1, -0.5)
+    mas = poisson_handicap(1.7, 1.1, 0.5)
+    assert menos["local"] == pytest.approx(base["local"])
+    assert mas["local"] == pytest.approx(base["local"] + base["empate"])
+    for linea in (-2.5, -0.5, 1.5):
+        assert math.fsum(poisson_handicap(1.7, 1.1, linea).values()) == pytest.approx(1)
+
+
+@pytest.mark.parametrize("linea", [0, -1, 0.25, math.nan, math.inf, 1000.5])
+def test_handicap_solo_medias_lineas(linea):
+    with pytest.raises(ValueError):
+        poisson_handicap(1, 1, linea)
+
+
+@pytest.mark.parametrize("funcion", [marcador_probable, poisson_ambos])
+def test_modelos_nuevos_validan_lambdas(funcion):
+    with pytest.raises(ValueError):
+        funcion(-1, 1)

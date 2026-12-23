@@ -2,42 +2,36 @@
 <html lang="es-MX">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Momios</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0f1826">
+  <title>OddsPulse</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/estilos.css">
+  <link rel="stylesheet" href="/static/css/partidos.css">
+  <link rel="stylesheet" href="/static/css/comparador.css">
+  <link rel="stylesheet" href="/static/css/valor.css">
+  <link rel="stylesheet" href="/static/css/estadisticas.css">
+  <link rel="stylesheet" href="/static/css/perfil.css">
 </head>
 <body>
   <a class="saltar" href="#contenido">Saltar al contenido</a>
-  <header class="cabecera">
-    <div class="ancho fila-superior">
-      <a class="marca" href="#/partidos">Momios</a>
-      <div class="segmentos formato" role="group" aria-label="Formato de momios">
-        <button type="button" data-formato="americano" aria-pressed="false">Americano</button>
-        <button type="button" data-formato="decimal" aria-pressed="false">Decimal</button>
-      </div>
-      <button type="button" id="actualizar" class="boton-barra">Actualizar</button>
+  <nav class="navegacion" aria-label="Secciones"><ul></ul></nav>
+  <div class="cuerpo">
+    <div id="banda-demo" class="banda-demo" hidden><p class="ancho"><strong>Demo:</strong> partidos y momios ficticios; no sirven para apostar.</p></div>
+    <div class="ancho">
+      <ul id="avisos" class="avisos" aria-label="Avisos" hidden></ul>
+      <p id="mensaje" class="mensaje" role="status" aria-live="polite"></p>
     </div>
-    <nav class="ancho pestanas" aria-label="Secciones">
-      <a href="#/partidos" data-seccion="partidos">Partidos</a>
-      <a href="#/valor" data-seccion="valor">Valor</a>
-      <a href="#/arbitraje" data-seccion="arbitraje">Arbitraje</a>
-      <a href="#/conversor" data-seccion="conversor">Conversor</a>
-    </nav>
-  </header>
-  <div id="banda-demo" class="banda-demo" hidden><p class="ancho"><strong>Datos de demostración.</strong> Partidos y momios ficticios: no sirven para apostar.</p></div>
-  <div class="ancho">
-    <ul id="avisos" class="avisos" aria-label="Avisos" hidden></ul>
-    <p id="mensaje" class="mensaje" role="status" aria-live="polite"></p>
-    <p id="vigencia" class="vigencia"></p>
+    <main id="contenido" class="ancho" tabindex="-1">
+      <noscript><p>Esta aplicación necesita JavaScript.</p></noscript>
+    </main>
+    <footer class="pie ancho">
+      <p id="vigencia" class="vigencia"></p>
+      <p id="credito" hidden>Imágenes: API-Football</p>
+      <p><strong>+18.</strong> Juega con responsabilidad: apuesta solo lo que puedas perder. El valor esperado (EV) es una estimación y no garantiza ganancias.</p>
+    </footer>
   </div>
-  <main id="contenido" class="ancho" tabindex="-1">
-    <noscript><p>Esta aplicación necesita JavaScript.</p></noscript>
-  </main>
-  <footer class="pie ancho">
-    <p><strong>+18.</strong> Juega con responsabilidad: apuesta solo lo que puedas perder. El valor esperado (EV) es una estimación y no garantiza ganancias.</p>
-  </footer>
-  <script src="/static/app.js"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

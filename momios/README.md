@@ -1,6 +1,6 @@
-# Momios
+# OddsPulse (nombre provisional)
 
-Comparador de momios y detector de apuestas de valor (EV+). Plan y reglas en [PLAN.md](PLAN.md).
+Comparador de momios y detector de apuestas de valor (EV+). Plan y reglas en [PLAN.md](PLAN.md); diseño en [PLAN_DISENO.md](PLAN_DISENO.md).
 
 ## Usar
 
@@ -16,9 +16,24 @@ Abre http://127.0.0.1:8000. Sin configurar nada verás **datos de demostración*
 
 1. Saca una clave en [The Odds API](https://the-odds-api.com) y, opcional, en [API-Football](https://www.api-football.com) (para los modelos).
 2. `cp .env.example .env` y pon las claves.
-3. Reinicia y pulsa **Actualizar**. Cada consulta gasta cuota de tu plan.
+3. Reinicia y pulsa **Actualizar** en Mi Perfil. Cada consulta gasta cuota de tu plan.
 
 Caliente y Codere se capturan a mano en la pantalla de cada partido.
+
+### Extras (gastan cuota adicional)
+
+En `.env`, pon `1` para activar. En la demo están todos encendidos.
+
+| Variable | Qué agrega | Costo |
+|---|---|---|
+| `HANDICAP` | Mercado de hándicap | Un crédito más por región |
+| `AMBOS` | Ambos anotan | Una consulta por partido de fútbol en 48 h |
+| `EN_VIVO` | Marcadores en vivo, sin minuto | Una consulta por deporte cada vez que se actualiza |
+| `LESIONES` | Bajas (API-Football) | Una consulta por liga y fecha en 48 h |
+
+Los escudos originales de fútbol llegan con `API_FOOTBALL_KEY`; las fotos de jugadores, con `LESIONES=1`. Para otros deportes, pon en `ESCUDOS` la ruta a un JSON `{"equipo": "https://..."}`. Los derechos de esas imágenes son de sus titulares: consigue permisos antes de lanzar al público.
+
+El botón **Apostar** aparece solo en las casas con enlace en `AFILIADOS`.
 
 ## Cómo leer el EV
 

@@ -122,6 +122,46 @@ def poisson_totales(lam_local: float, lam_visita: float, linea: float) -> dict:
     return {"mas": 1 - menos, "menos": menos}
 
 
+def _celdas(lam_local: float, lam_visita: float, max_goles: int):
+    """(goles local, goles visita, probabilidad) de cada marcador, renormalizadas."""
+    _validar_lambda(lam_local)
+    _validar_lambda(lam_visita)
+    if max_goles < 0:
+        raise ValueError(f"max_goles inválido: {max_goles}")
+    goles_l = _marginal(lam_local, max_goles)
+    goles_v = _marginal(lam_visita, max_goles)
+    for i, pl in enumerate(goles_l):
+        for j, pv in enumerate(goles_v):
+            yield i, j, pl * pv
+
+
+def marcador_probable(lam_local: float, lam_visita: float, max_goles: int = 15) -> dict:
+    """El marcador exacto más probable: {"local", "visita", "p"}."""
+    i, j, p = max(_celdas(lam_local, lam_visita, max_goles), key=lambda c: c[2])
+    return {"local": i, "visita": j, "p": p}
+
+
+def poisson_ambos(lam_local: float, lam_visita: float) -> dict:
+    """Ambos anotan: {"si", "no"}."""
+    _validar_lambda(lam_local)
+    _validar_lambda(lam_visita)
+    si = math.expm1(-lam_local) * math.expm1(-lam_visita)  # (1-e^-a)(1-e^-b)
+    return {"si": si, "no": 1 - si}
+
+
+def poisson_handicap(lam_local: float, lam_visita: float, linea: float,
+                     max_goles: int = 15) -> dict:
+    """{"local", "visita"} con la línea del local (la visita juega con la contraria)."""
+    if not math.isfinite(linea) or abs(linea) > LINEA_MAX or linea % 1 != 0.5:
+        raise ValueError(f"línea inválida: {linea} (debe terminar en .5)")
+    sumas: dict[str, list[float]] = {"local": [], "visita": []}
+    for i, j, p in _celdas(lam_local, lam_visita, max_goles):
+        sumas["local" if i + linea > j else "visita"].append(p)
+    totales = {clave: math.fsum(v) for clave, v in sumas.items()}
+    total = math.fsum(totales.values())
+    return {clave: s / total for clave, s in totales.items()}
+
+
 def _marcador(r: Resultado, equipo: str) -> int:
     """1 si `equipo` ganó, 0 si empató, -1 si perdió."""
     diferencia = r.goles_local - r.goles_visita
