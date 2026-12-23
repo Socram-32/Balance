@@ -16,7 +16,7 @@ Abre http://127.0.0.1:8000. Sin configurar nada verás **datos de demostración*
 
 1. Saca una clave en [The Odds API](https://the-odds-api.com) y, opcional, en [API-Football](https://www.api-football.com) (para los modelos).
 2. `cp .env.example .env` y pon las claves.
-3. Reinicia y pulsa **Actualizar** en Mi Perfil. Cada consulta gasta cuota de tu plan.
+3. Reinicia y pulsa **Actualizar** en Mi Perfil. Cada consulta gasta cuota: con la configuración inicial, 4 créditos (2 regiones x 2 mercados) de los 500 mensuales del plan gratis.
 
 Caliente y Codere se capturan a mano en la pantalla de cada partido.
 
@@ -31,7 +31,7 @@ En `.env`, pon `1` para activar. En la demo están todos encendidos.
 | `EN_VIVO` | Marcadores en vivo, sin minuto | Una consulta por deporte cada vez que se actualiza |
 | `LESIONES` | Bajas (API-Football) | Una consulta por liga y fecha en 48 h |
 
-Los escudos originales de fútbol llegan con `API_FOOTBALL_KEY`; las fotos de jugadores, con `LESIONES=1`. Para otros deportes, pon en `ESCUDOS` la ruta a un JSON `{"equipo": "https://..."}`. Los derechos de esas imágenes son de sus titulares: consigue permisos antes de lanzar al público.
+Los escudos originales de Liga MX ya vienen incluidos (se cargan de API-Football, sin clave); los de otras ligas de fútbol llegan con `API_FOOTBALL_KEY`; las fotos de jugadores, con `LESIONES=1`. Para otros deportes, pon en `ESCUDOS` la ruta a un JSON `{"equipo": "https://..."}`. Los derechos de esas imágenes son de sus titulares: consigue permisos antes de lanzar al público.
 
 El botón **Apostar** aparece solo en las casas con enlace en `AFILIADOS`.
 

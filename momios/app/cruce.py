@@ -1,7 +1,9 @@
 """Nombres de equipos y selecciones: cruce con resultados y escudos."""
 
+import json
 import re
 import unicodedata
+from pathlib import Path
 
 from .core.modelos import Resultado, fuerzas, ponderado
 
@@ -98,14 +100,22 @@ class Modelos:
         return lambdas, pesos
 
 
+# Escudos oficiales de Liga MX servidos por API-Football; no requieren clave.
+ESCUDOS_LIGAMX = json.loads(
+    (Path(__file__).parent / "datos" / "escudos_ligamx.json").read_text(encoding="utf-8"))
+
+
 class Escudos:
-    """Escudo por equipo: primero ESCUDOS; si no, API-Football de esa liga."""
+    """Escudo por equipo: ESCUDOS, luego API-Football y, en Liga MX, la lista incluida."""
 
     def __init__(self, filas, alias: dict, propios: dict):
         self._canon = Modelos([], alias).canon
         self._propios: dict[str, set[str]] = {}
         for nombre, url in propios.items():
             self._propios.setdefault(self._canon(nombre), set()).add(url)
+        self._ligamx: dict[str, set[str]] = {}
+        for nombre, url in ESCUDOS_LIGAMX.items():
+            self._ligamx.setdefault(self._canon(nombre), set()).add(url)
         self._equipos: dict[tuple[str, str], dict[str, str | None]] = {}
         for f in filas:
             clave = (f["liga"], self._canon(f["nombre"]))
@@ -124,4 +134,6 @@ class Escudos:
             urls = self._propios[equipo]
         else:  # dos nombres distintos que coinciden serían adivinar
             urls = self._equipos.get((deporte, equipo), {}).values()
+            if set(urls) <= {None} and deporte == "soccer_mexico_ligamx":
+                urls = self._ligamx.get(equipo, set())
         return next(iter(urls)) if len(urls) == 1 else None

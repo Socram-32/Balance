@@ -89,16 +89,19 @@ def test_alias_ambiguo_y_host_ajeno(tmp_path):
     ajeno = "https://otro.test/a.png"
     for i, (local, resultados, config, esperado) in enumerate((
         ("Aguilas", con_logos(local="Aguilas"), alias, {"local": LOGO, "visita": LOGO2}),
-        ("Club América", con_logos(logo_visita=ajeno), {}, {"local": LOGO, "visita": None}),
+        # El host ajeno se descarta y entra el oficial incluido de Liga MX (Toluca).
+        ("Club América", con_logos(logo_visita=ajeno), {},
+         {"local": LOGO, "visita": "https://media.api-sports.io/football/teams/2281.png"}),
     )):
         carpeta = tmp_path / str(i)
         carpeta.mkdir()
         assert escudos(mundo(carpeta, resultados, local, **config)) == esperado, i
-    (tmp_path / "sin").mkdir()  # sin alias no hay cruce
+    (tmp_path / "sin").mkdir()  # sin alias no hay cruce: queda el incluido de Liga MX
     m = MundoTodo(tmp_path / "sin", [partido([SHARP], horas=24)])
     m.resultados, m.lesiones = con_logos(local="Aguilas"), []
     m.actualizar()
-    assert escudos(m) == {"local": None, "visita": LOGO2}
+    assert escudos(m) == {
+        "local": "https://media.api-sports.io/football/teams/2287.png", "visita": LOGO2}
     datos = con_logos()  # "Club América" y "América FC" coinciden al normalizar
     datos["response"][2]["teams"]["home"]["name"] = "América FC"
     (tmp_path / "amb").mkdir()
@@ -151,3 +154,13 @@ def test_demo_sin_imagenes(tmp_path):
         lesiones = web.get(f"/api/eventos/{e['id']}/estadisticas").json()["lesiones"]
         for baja in (lesiones["local"] + lesiones["visita"]) if lesiones else []:
             assert baja["foto"] is None
+
+
+def test_escudos_ligamx_incluidos_sin_clave_de_futbol():
+    from app.cruce import ESCUDOS_LIGAMX, Escudos
+    e = Escudos([], {}, {})
+    assert all(url_imagen(u, HOST_API_FOOTBALL) for u in ESCUDOS_LIGAMX.values())
+    dados = e.de_partido("soccer_mexico_ligamx", "CF Pachuca", "Club America")
+    assert [u.rsplit("/", 1)[1] for u in dados.values()] == ["2292.png", "2287.png"]
+    # Un equipo homónimo de otra liga o deporte no lo hereda.
+    assert e.de_partido("soccer_demo_mx", "Pachuca", "León") == {"local": None, "visita": None}
